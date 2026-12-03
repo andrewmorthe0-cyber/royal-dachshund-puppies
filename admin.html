@@ -108,12 +108,11 @@
         return;
       }
 
-      if (data.session) {
-        setup.hidden = false;
-        login.hidden = true;
-        message.textContent =
-          "Invitation received. Please create your password.";
-      }
+if (data.session) {
+  setup.hidden = true;
+  login.hidden = false;
+  message.textContent = "Please sign in with your admin password.";
+}
     }
 
     supabase.auth.onAuthStateChange((event, session) => {
