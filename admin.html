@@ -28,7 +28,7 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 <div><label for="coatColor">Coat colour</label><input id="coatColor" maxlength="60" placeholder="e.g. red, cream, black and tan" required></div>
 <div><label for="coatType">Coat type</label><select id="coatType" required><option value="">Select coat type</option><option>Smooth</option><option>Long-haired</option><option>Wire-haired</option></select></div>
 <div><label for="age">Age (verified)</label><input id="age" maxlength="40" placeholder="e.g. 10 weeks" required></div>
-<div><label for="sex">Sex</label><select id="sex" required><option value="">Select</option><option>Female</option><option>Male</option><option>Not recorded</option></select></div>
+<div><label for="sex">Sex</label><select id="sex" required><option value="">Select</option><option>Female</option><option>Male</option></select></div>
 <div><label for="price">Price (USD, adult-approved)</label><input id="price" type="number" min="0" step="0.01" placeholder="Leave blank until verified"></div>
 <div><label for="status">Profile status</label><select id="status"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select></div>
 </div>
@@ -70,7 +70,7 @@ el("loginForm").addEventListener("submit",async e=>{e.preventDefault();message.t
 el("puppyForm").addEventListener("submit",async e=>{
  e.preventDefault();const{data:{user},error:userError}=await supabase.auth.getUser();if(userError||!user){message.textContent="Please sign in again.";return}
  const rawPrice=el("price").value;
- const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:(el("photos").value.trim().split(/\\s+/)[0]||null),image_urls:el("photos").value.split(/\\n+/).map(x=>x.trim()).filter(Boolean),status:el("status").value};
+ const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:(el("photos").value.trim().split(/\s+/)[0]||null),image_urls:el("photos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean),status:el("status").value};
  message.textContent="Saving profile...";
  const{error}=await supabase.from("puppies").insert(record);
  if(error){message.textContent="Could not save. Check database setup and admin permissions: "+error.message;return}
