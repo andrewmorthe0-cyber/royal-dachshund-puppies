@@ -136,7 +136,7 @@ if (data.session) {
 
         message.textContent = "Saving password...";
 
-        const { error } = await supabase.auth.onAuthStateChange((event, session) => {
+         supabase.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
     setup.hidden = false;
     login.hidden = true;
