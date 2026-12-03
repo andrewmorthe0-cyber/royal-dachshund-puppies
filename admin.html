@@ -137,19 +137,19 @@
 
         message.textContent = "Saving password...";
 
-        const { error } = await supabase.auth.updateUser({
-          password
-        });
+        const { error } = await supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    setup.hidden = false;
+    login.hidden = true;
+    message.textContent = "Please create your admin password.";
+  }
 
-        message.textContent = error
-          ? error.message
-          : "Password created successfully. You can now sign in.";
-        
-        if (!error) {
-          setup.hidden = true;
-          login.hidden = false;
-        }
-      });
+  if (event === "SIGNED_IN") {
+    setup.hidden = true;
+    login.hidden = false;
+    message.textContent = "Login successful.";
+  }
+});
 
     document.getElementById("loginForm")
       .addEventListener("submit", async (event) => {
