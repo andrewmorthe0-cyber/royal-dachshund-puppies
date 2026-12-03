@@ -63,22 +63,15 @@
         <h2>Meet the Dachshunds</h2>
         <p>Use these example cards as a starting point. Replace them with real dogs, current photographs and verified details before publishing.</p>
       </div>
-      <div class="notice"><strong>Availability notice:</strong> The profiles below are demonstration placeholders, not real puppies or confirmed availability. Contact details and health information must be verified before launch.</div>
-      <div class="dog-grid">
-        <article class="dog-card">
-          <img src="https://images.unsplash.com/photo-1612195583950-b8fd34c87093?auto=format&fit=crop&w=800&q=85" alt="Dachshund example profile">
-          <div class="dog-content"><span class="tag">Example profile</span><h3>Meet [Puppy's Name]</h3><p>Coat: [Colour / type] · Sex: [Add detail]</p><p class="dog-description">Add a friendly description, temperament notes and what kind of home may suit this dog.</p><button class="button button-outline enquire-dog" data-dog="Meet [Puppy's Name]">Enquire about this dog</button></div>
-        </article>
-        <article class="dog-card">
-          <img src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=800&q=85" alt="Dogs outdoors">
-          <div class="dog-content"><span class="tag">Example profile</span><h3>Meet [Puppy's Name]</h3><p>Coat: [Colour / type] · Sex: [Add detail]</p><p class="dog-description">Include age, personality, socialisation and any known needs in plain language.</p><button class="button button-outline enquire-dog" data-dog="Meet [Puppy's Name]">Enquire about this dog</button></div>
-        </article>
-        <article class="dog-card">
-          <img src="https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=85" alt="Dog sitting in grass">
-          <div class="dog-content"><span class="tag">Example profile</span><h3>Meet [Puppy's Name]</h3><p>Coat: [Colour / type] · Sex: [Add detail]</p><p class="dog-description">Describe the dog's routine, energy level and the support a new owner should prepare for.</p><button class="button button-outline enquire-dog" data-dog="Meet [Puppy's Name]">Enquire about this dog</button></div>
-        </article>
-      </div>
+      <div class="notice"><strong>Responsible placement:</strong> Only profiles reviewed and published by the supervising adult appear here. Please enquire for current verified details.</div>
+      <div class="dog-grid" id="public-puppy-list" aria-live="polite"><p>Loading current profiles…</p></div>
     </section>
+
+    <section class="section" id="accessories">
+      <div class="section-heading"><p class="eyebrow">For everyday care</p><h2>Puppy accessories</h2><p>Browse accessories with product details confirmed before publication.</p></div>
+      <div class="dog-grid" id="public-accessory-list" aria-live="polite"><p>Loading accessories…</p></div>
+    </section>
+
 
     <section class="split-section" id="about">
       <div class="split-image"><img src="https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=1100&q=85" alt="Person spending time with a dog"></div>
@@ -130,5 +123,6 @@
   </footer>
   <script src="config.js"></script>
   <script src="script.js"></script>
+  <script type="module" src="catalog.js"></script>
 </body>
 </html>
