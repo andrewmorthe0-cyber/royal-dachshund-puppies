@@ -74,6 +74,13 @@ import { createClient } from
 const SUPABASE_URL = "https://jbnopcdcpvblkbicafms.supabase.co";
 
 "sb_publishable_q6AAGVoAfYpu3q6MAPZMSA_LditX8zw";
+const SUPABASE_KEY = "sb_publishable_q6AAGVoAfYpu3q6MAPZMSA_LditX8zw";
+
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
 
 const supabase = createClient(
   SUPABASE_URL,
@@ -84,6 +91,7 @@ const message = document.getElementById("message");
 const setup = document.getElementById("setup");
 const login = document.getElementById("login");
 
+// Password reset email
 document.getElementById("resetButton").addEventListener("click", async () => {
   const email = document.getElementById("email").value.trim();
 
@@ -103,6 +111,7 @@ document.getElementById("resetButton").addEventListener("click", async () => {
     : "Password setup email sent. Check your inbox.";
 });
 
+// Authentication state
 supabase.auth.onAuthStateChange((event) => {
   if (event === "PASSWORD_RECOVERY") {
     setup.hidden = false;
@@ -113,10 +122,11 @@ supabase.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_IN") {
     setup.hidden = true;
     login.hidden = false;
-    message.textContent = "Login successful.";
+    message.textContent = "Signed in successfully.";
   }
 });
 
+// Create admin password
 document.getElementById("setupForm").addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -137,29 +147,26 @@ document.getElementById("setupForm").addEventListener("submit", async (event) =>
   login.hidden = false;
   message.textContent = "Password saved. Please sign in.";
 });
+
+// Admin login
 document.getElementById("loginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
 
   message.textContent = "Signing in...";
 
   const { error } = await supabase.auth.signInWithPassword({
-    email: document.getElementById("email").value.trim(),
-    password: document.getElementById("password").value
+    email,
+    password
   });
 
-  message.textContent = error
-    ? error.message
-    : "Login successful.";
+  if (error) {
+    message.textContent = error.message;
+  }
 });
 
-const { data, error } = await supabase.auth.getSession();
-
-if (error) {
-  message.textContent = error.message;
-} else if (data.session) {
-  setup.hidden = true;
-  login.hidden = false;
-}
 
   </script>
 </body>
