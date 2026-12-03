@@ -32,11 +32,11 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 <div><label for="price">Price (USD, adult-approved)</label><input id="price" type="number" min="0" step="0.01" placeholder="Leave blank until verified"></div>
 <div><label for="status">Profile status</label><select id="status"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select></div>
 </div>
-<label for="photo">Genuine photo URL (optional)</label><input id="photo" type="url" placeholder="https://...">
+<label for="photos">Genuine photo URLs (one URL per line)</label><textarea id="photos" maxlength="5000" placeholder="Paste the real puppy photo URLs, one per line"></textarea><p class="note">Use photographs of this exact puppy. Do not use sample or stock photos as a real listing.</p>
 <label for="description">Profile details</label><textarea id="description" maxlength="1800" placeholder="Verified description, care notes and relevant veterinary information"></textarea>
 <button type="submit">Save profile</button>
 </form>
-<h3>Saved profiles</h3><button type="button" id="refreshButton">Refresh profiles</button><div id="puppyList"></div>
+<h3>Saved puppy profiles</h3><button type="button" id="refreshButton">Refresh profiles</button><div id="puppyList"></div><hr><h2>Puppy accessories</h2><p class="note">Add genuine products separately from puppy profiles. Confirm product details, suitability and prices before publishing.</p><form id="accessoryForm"><label for="productName">Product name</label><input id="productName" maxlength="100" required placeholder="e.g. Puppy rope toy"><label for="productCategory">Category</label><select id="productCategory" required><option value="">Choose category</option><option>Toys</option><option>Beds</option><option>Collars and leashes</option><option>Food and water bowls</option><option>Grooming</option><option>Travel accessories</option><option>Other</option></select><label for="productPrice">Price (USD, adult-approved)</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="Leave blank until verified"><label for="productPhotos">Product photo URLs (one per line)</label><textarea id="productPhotos" placeholder="Paste genuine product photo URLs, one per line"></textarea><label for="productDescription">Product details</label><textarea id="productDescription" maxlength="1500" placeholder="Describe materials, size and suitable age/size of dog"></textarea><label for="productStatus">Product status</label><select id="productStatus"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select><button type="submit">Save accessory</button></form><h3>Saved accessories</h3><button type="button" id="refreshAccessories">Refresh accessories</button><div id="accessoryList"></div>
 <button type="button" id="signOutButton">Sign Out</button>
 </section>
 <p id="message" role="status" aria-live="polite"></p>
@@ -46,19 +46,19 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL="https://jbnopcdcpvblkbicafms.supabase.co";
 const SUPABASE_KEY="sb_publishable_q6AAGVoAfYpu3q6MAPZMSA_LditX8zw";
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
-const el=id=>document.getElementById(id), message=el("message"), setup=el("setup"), login=el("login"), dashboard=el("dashboard"), list=el("puppyList");
-function signedIn(){setup.hidden=true;login.hidden=true;dashboard.hidden=false;loadProfiles()}
+const el=id=>document.getElementById(id), message=el("message"), setup=el("setup"), login=el("login"), dashboard=el("dashboard"), list=el("puppyList"), accessoryList=el("accessoryList");
+function signedIn(){setup.hidden=true;login.hidden=true;dashboard.hidden=false;loadProfiles();loadAccessories()}
 function signedOut(){dashboard.hidden=true;setup.hidden=true;login.hidden=false;list.replaceChildren()}
 async function loadProfiles(){
  list.replaceChildren();message.textContent="Loading profiles...";
- const {data,error}=await supabase.from("puppies").select("id,coat_color,coat_type,age_text,sex,price_usd,description,image_url,status,created_at").order("created_at",{ascending:false});
+ const {data,error}=await supabase.from("puppies").select("id,coat_color,coat_type,age_text,sex,price_usd,description,image_url,image_urls,status,created_at").order("created_at",{ascending:false});
  if(error){message.textContent="Profiles could not load. The database fields and adult-admin permissions must be configured first. Details: "+error.message;return}
  if(!data.length){list.textContent="No profiles saved yet."}
  for(const p of data){
   const card=document.createElement("article");card.className="card";
   const title=document.createElement("h4");title.textContent="Dachshund · "+p.coat_color+" · "+p.coat_type;card.append(title);
   const details=document.createElement("p");details.textContent="Age: "+p.age_text+" | Sex: "+p.sex+" | Status: "+p.status+(p.price_usd===null?"":" | Price: $"+Number(p.price_usd).toFixed(2));card.append(details);
-  if(p.image_url){const img=document.createElement("img");img.src=p.image_url;img.alt="Verified Dachshund profile photograph";img.loading="lazy";card.append(img)}
+  for(const url of (Array.isArray(p.image_urls)?p.image_urls:(p.image_url?[p.image_url]:[]))){const img=document.createElement("img");img.src=url;img.alt="Dachshund profile photograph";img.loading="lazy";card.append(img)}
   const desc=document.createElement("p");desc.textContent=p.description||"No additional details.";card.append(desc);list.append(card)
  }
  message.textContent="Profiles loaded.";
@@ -70,12 +70,15 @@ el("loginForm").addEventListener("submit",async e=>{e.preventDefault();message.t
 el("puppyForm").addEventListener("submit",async e=>{
  e.preventDefault();const{data:{user},error:userError}=await supabase.auth.getUser();if(userError||!user){message.textContent="Please sign in again.";return}
  const rawPrice=el("price").value;
- const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:el("photo").value.trim()||null,status:el("status").value};
+ const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:(el("photos").value.trim().split(/\\s+/)[0]||null),image_urls:el("photos").value.split(/\\n+/).map(x=>x.trim()).filter(Boolean),status:el("status").value};
  message.textContent="Saving profile...";
  const{error}=await supabase.from("puppies").insert(record);
  if(error){message.textContent="Could not save. Check database setup and admin permissions: "+error.message;return}
  el("puppyForm").reset();message.textContent="Profile saved.";await loadProfiles()
 });
+async function loadAccessories(){accessoryList.replaceChildren();const{data,error}=await supabase.from("accessories").select("id,name,category,price_usd,description,image_urls,status,created_at").order("created_at",{ascending:false});if(error){const p=document.createElement("p");p.textContent="Accessories database is not configured yet: "+error.message;accessoryList.append(p);return}if(!data.length){accessoryList.textContent="No accessories saved yet.";return}for(const item of data){const card=document.createElement("article");card.className="card";const h=document.createElement("h4");h.textContent=item.name+" · "+item.category;card.append(h);const p=document.createElement("p");p.textContent="Status: "+item.status+(item.price_usd===null?"":" · $"+Number(item.price_usd).toFixed(2));card.append(p);for(const url of(item.image_urls||[])){const img=document.createElement("img");img.src=url;img.alt=item.name+" product photo";img.loading="lazy";card.append(img)}const d=document.createElement("p");d.textContent=item.description||"";card.append(d);accessoryList.append(card)}}
+el("accessoryForm").addEventListener("submit",async e=>{e.preventDefault();const{data:{user}}=await supabase.auth.getUser();if(!user){message.textContent="Please sign in again.";return}const raw=el("productPrice").value;const record={name:el("productName").value.trim(),category:el("productCategory").value,price_usd:raw===""?null:Number(raw),image_urls:el("productPhotos").value.split(/\\n+/).map(x=>x.trim()).filter(Boolean),description:el("productDescription").value.trim(),status:el("productStatus").value};message.textContent="Saving accessory...";const{error}=await supabase.from("accessories").insert(record);if(error){message.textContent="Could not save accessory. Configure the accessories table and admin permissions first: "+error.message;return}el("accessoryForm").reset();message.textContent="Accessory saved.";await loadAccessories()});
+el("refreshAccessories").addEventListener("click",loadAccessories);
 el("refreshButton").addEventListener("click",loadProfiles);
 el("signOutButton").addEventListener("click",async()=>{const{error}=await supabase.auth.signOut();if(error)message.textContent=error.message});
 const{data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError)message.textContent=sessionError.message;else if(session)signedIn();
