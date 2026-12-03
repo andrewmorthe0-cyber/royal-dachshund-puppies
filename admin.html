@@ -67,19 +67,24 @@
   </main>
 
   <script type="module">
-    import { createClient } from
-      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-    const SUPABASE_URL = "https://jbnopcdcpvblkbicafms.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_q6AAGVoAfYpu3q6MAPZMSA_LditX8zw";
+import { createClient } from
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-    const supabase = createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
+const SUPABASE_URL = "https://jbnopcdcpvblkbicafms.supabase.co";
 
-    const message = document.getElementById("message");
-    document.getElementById("resetButton").addEventListener("click", async () => {
+"sb_publishable_q6AAGVoAfYpu3q6MAPZMSA_LditX8zw";
+
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+const setup = document.getElementById("setup");
+const login = document.getElementById("login");
+
+document.getElementById("resetButton").addEventListener("click", async () => {
   const email = document.getElementById("email").value.trim();
 
   if (!email) {
@@ -97,50 +102,12 @@
     ? error.message
     : "Password setup email sent. Check your inbox.";
 });
-    const setup = document.getElementById("setup");
-    const login = document.getElementById("login");
 
-    async function checkSession() {
-      const { data, error } = await supabase.auth.getSession();
-
-      if (error) {
-        message.textContent = error.message;
-        return;
-      }
-
-if (data.session) {
-  setup.hidden = true;
-  login.hidden = false;
-  message.textContent = "Please sign in with your admin password.";
-}
-    }
-
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (
-        event === "SIGNED_IN" ||
-        event === "PASSWORD_RECOVERY"
-      )) {
-        setup.hidden = false;
-        login.hidden = true;
-        message.textContent =
-          "Please create your admin password.";
-      }
-    });
-
-    document.getElementById("setupForm")
-      .addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const password =
-          document.getElementById("newPassword").value;
-
-        message.textContent = "Saving password...";
-
-         supabase.auth.onAuthStateChange((event, session) => {
+supabase.auth.onAuthStateChange((event) => {
   if (event === "PASSWORD_RECOVERY") {
     setup.hidden = false;
     login.hidden = true;
-    message.textContent = "Please create your admin password.";
+    message.textContent = "Create your admin password.";
   }
 
   if (event === "SIGNED_IN") {
@@ -150,23 +117,51 @@ if (data.session) {
   }
 });
 
-    document.getElementById("loginForm")
-      .addEventListener("submit", async (event) => {
-        event.preventDefault();
+document.getElementById("setupForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
 
-        message.textContent = "Signing in...";
+  const password = document.getElementById("newPassword").value;
 
-        const { error } = await supabase.auth.signInWithPassword({
-          email: document.getElementById("email").value,
-          password: document.getElementById("password").value
-        });
+  message.textContent = "Saving password...";
 
-        message.textContent = error
-          ? error.message
-          : "Signed in. Admin permissions still need verification.";
-      });
+  const { error } = await supabase.auth.updateUser({ password });
 
-    checkSession();
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await supabase.auth.signOut();
+
+  setup.hidden = true;
+  login.hidden = false;
+  message.textContent = "Password saved. Please sign in.";
+});
+
+document.getElementById("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  message.textContent = "Signing in...";
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email: document.getElementById("email").value.trim(),
+    password: document.getElementById("password").value
+  });
+
+  message.textContent = error
+    ? error.message
+    : "Login successful.";
+});
+
+const { data, error } = await supabase.auth.getSession();
+
+if (error) {
+  message.textContent = error.message;
+} else if (data.session) {
+  setup.hidden = true;
+  login.hidden = false;
+}
+
   </script>
 </body>
 </html>
