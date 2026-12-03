@@ -5,24 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Royal Dachshund Puppies - Admin</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f5f1e9; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-    .login { background: white; padding: 30px; border-radius: 14px; width: 85%; max-width: 520px; }
-    input, button { box-sizing: border-box; width: 100%; padding: 13px; margin: 9px 0; }
-    button { background: #543b2b; color: white; border: 0; cursor: pointer; }
+    body { font-family: Arial, sans-serif; background: #f5f1e9; margin: 0; padding: 24px 12px; color: #211b17; }
+    main { background: white; border-radius: 14px; padding: 24px; width: min(92%, 680px); margin: 30px auto; box-sizing: border-box; }
+    input, textarea, select, button { box-sizing: border-box; width: 100%; padding: 13px; margin: 8px 0; font: inherit; }
+    textarea { min-height: 100px; resize: vertical; }
+    button { background: #543b2b; color: white; border: 0; cursor: pointer; border-radius: 4px; }
+    .puppy { border: 1px solid #e4ddd5; border-radius: 8px; padding: 14px; margin: 12px 0; overflow-wrap: anywhere; }
+    .puppy img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 6px; }
+    .muted { color: #62574f; }
+    #message { overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
-  <main class="login">
-    <h2>Royal Dachshund Puppies</h2>
+  <main>
+    <h1>Royal Dachshund Puppies</h1>
     <section id="setup" hidden>
-      <h3>Create Admin Password</h3>
+      <h2>Create Admin Password</h2>
       <form id="setupForm">
         <input id="newPassword" type="password" placeholder="New password" minlength="8" required>
         <button type="submit">Set Password</button>
       </form>
     </section>
     <section id="login">
-      <h3>Admin Login</h3>
+      <h2>Admin Login</h2>
       <form id="loginForm">
         <input id="email" type="email" placeholder="Admin email" required>
         <input id="password" type="password" placeholder="Password" required>
@@ -31,8 +36,27 @@
       <button type="button" id="resetButton">Send Password Setup Email</button>
     </section>
     <section id="dashboard" hidden>
-      <h3>Admin access confirmed</h3>
-      <p>You are signed in. The management dashboard has not been set up yet.</p>
+      <h2>Puppy Listings</h2>
+      <p class="muted">Add accurate details and genuine photos only. Have the supervising adult review each listing before it is made public.</p>
+      <h3>Add a listing</h3>
+      <form id="puppyForm">
+        <label for="puppyName">Name</label>
+        <input id="puppyName" maxlength="80" required placeholder="Puppy name">
+        <label for="puppyDescription">Description</label>
+        <textarea id="puppyDescription" maxlength="1500" placeholder="Accurate description and relevant care information"></textarea>
+        <label for="puppyImage">Photo URL (optional)</label>
+        <input id="puppyImage" type="url" placeholder="https://...">
+        <label for="puppyStatus">Listing status</label>
+        <select id="puppyStatus">
+          <option value="draft">Draft (not public)</option>
+          <option value="available">Approved for public display</option>
+          <option value="unavailable">Unavailable</option>
+        </select>
+        <button type="submit">Save Listing</button>
+      </form>
+      <h3>Saved listings</h3>
+      <button type="button" id="refreshButton">Refresh Listings</button>
+      <div id="puppyList"></div>
       <button type="button" id="signOutButton">Sign Out</button>
     </section>
     <p id="message" role="status" aria-live="polite"></p>
@@ -49,26 +73,62 @@ const message = document.getElementById("message");
 const setup = document.getElementById("setup");
 const login = document.getElementById("login");
 const dashboard = document.getElementById("dashboard");
+const puppyList = document.getElementById("puppyList");
 
 function showSignedIn() {
   setup.hidden = true;
   login.hidden = true;
   dashboard.hidden = false;
-  message.textContent = "Signed in successfully.";
+  message.textContent = "Signed in. Loading listings...";
+  loadPuppies();
 }
-
 function showSignedOut() {
   dashboard.hidden = true;
   setup.hidden = true;
   login.hidden = false;
+  puppyList.replaceChildren();
+}
+
+async function loadPuppies() {
+  puppyList.replaceChildren();
+  const { data, error } = await supabase.from("puppies")
+    .select("id,name,description,image_url,status,created_at")
+    .order("created_at", { ascending: false });
+  if (error) {
+    message.textContent = "Could not load listings: " + error.message + ". The database admin policy may still need to be added.";
+    return;
+  }
+  if (!data.length) {
+    puppyList.textContent = "No listings saved yet.";
+  } else {
+    for (const puppy of data) {
+      const card = document.createElement("article");
+      card.className = "puppy";
+      const heading = document.createElement("h4");
+      heading.textContent = puppy.name;
+      card.append(heading);
+      const status = document.createElement("p");
+      status.textContent = "Status: " + puppy.status;
+      card.append(status);
+      if (puppy.image_url) {
+        const img = document.createElement("img");
+        img.src = puppy.image_url;
+        img.alt = "Photo for " + puppy.name;
+        img.loading = "lazy";
+        card.append(img);
+      }
+      const description = document.createElement("p");
+      description.textContent = puppy.description || "No description added.";
+      card.append(description);
+      puppyList.append(card);
+    }
+  }
+  message.textContent = "Listings loaded.";
 }
 
 document.getElementById("resetButton").addEventListener("click", async () => {
   const email = document.getElementById("email").value.trim();
-  if (!email) {
-    message.textContent = "Enter your admin email first.";
-    return;
-  }
+  if (!email) { message.textContent = "Enter your admin email first."; return; }
   message.textContent = "Sending password setup email...";
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: "https://royal-dachshund-puppies-beryl.vercel.app/admin.html"
@@ -78,9 +138,7 @@ document.getElementById("resetButton").addEventListener("click", async () => {
 
 supabase.auth.onAuthStateChange((event) => {
   if (event === "PASSWORD_RECOVERY") {
-    setup.hidden = false;
-    login.hidden = true;
-    dashboard.hidden = true;
+    setup.hidden = false; login.hidden = true; dashboard.hidden = true;
     message.textContent = "Create your admin password.";
   }
   if (event === "SIGNED_IN") showSignedIn();
@@ -92,10 +150,7 @@ document.getElementById("setupForm").addEventListener("submit", async (event) =>
   const password = document.getElementById("newPassword").value;
   message.textContent = "Saving password...";
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) {
-    message.textContent = error.message;
-    return;
-  }
+  if (error) { message.textContent = error.message; return; }
   await supabase.auth.signOut();
   message.textContent = "Password saved. Please sign in.";
 });
@@ -109,6 +164,25 @@ document.getElementById("loginForm").addEventListener("submit", async (event) =>
   if (error) message.textContent = error.message;
 });
 
+document.getElementById("puppyForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) { message.textContent = "Please sign in again."; return; }
+  const record = {
+    name: document.getElementById("puppyName").value.trim(),
+    description: document.getElementById("puppyDescription").value.trim(),
+    image_url: document.getElementById("puppyImage").value.trim() || null,
+    status: document.getElementById("puppyStatus").value
+  };
+  message.textContent = "Saving listing...";
+  const { error } = await supabase.from("puppies").insert(record);
+  if (error) { message.textContent = "Could not save: " + error.message; return; }
+  document.getElementById("puppyForm").reset();
+  message.textContent = "Listing saved.";
+  await loadPuppies();
+});
+
+document.getElementById("refreshButton").addEventListener("click", loadPuppies);
 document.getElementById("signOutButton").addEventListener("click", async () => {
   const { error } = await supabase.auth.signOut();
   if (error) message.textContent = error.message;
