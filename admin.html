@@ -40,6 +40,12 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 </form>
 <h3>Saved puppy profiles</h3><button type="button" id="refreshButton">Refresh profiles</button><div id="puppyList"></div></div></details>
 <details class="panel"><summary>🧸 Accessories — add or view</summary><div class="panel-body"><h2>Puppy accessories</h2><p class="note">Add genuine products separately from puppy profiles. Confirm product details, suitability and prices before publishing.</p><form id="accessoryForm"><label for="productName">Product name</label><input id="productName" maxlength="100" required placeholder="e.g. Puppy rope toy"><label for="productCategory">Category</label><select id="productCategory" required><option value="">Choose category</option><option>Toys</option><option>Beds</option><option>Collars and leashes</option><option>Food and water bowls</option><option>Grooming</option><option>Travel accessories</option><option>Other</option></select><label for="productPrice">Price (USD, adult-approved)</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="Leave blank until verified"><label for="productPhotos">Product photo URLs (one per line)</label><textarea id="productPhotos" placeholder="Paste genuine product photo URLs, one per line"></textarea><label for="productDescription">Product details</label><textarea id="productDescription" maxlength="1500" placeholder="Describe materials, size and suitable age/size of dog"></textarea><label for="productStatus">Product status</label><select id="productStatus"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select><button type="submit">Save accessory</button></form><h3>Saved accessories</h3><button type="button" id="refreshAccessories">Refresh accessories</button><div id="accessoryList"></div></div></details>
+<details class="panel"><summary>📥 Bulk import puppy profiles (CSV)</summary><div class="panel-body">
+<p class="note">Import many profiles in one file instead of entering them one at a time. Every imported profile is saved as a DRAFT and stays hidden from the public website until a responsible adult verifies the real photos, age, sex, price, health records and availability, then approves it in the database.</p>
+<p><strong>CSV columns:</strong> coat_color, coat_type, age_text, sex, price_usd, image_urls, description. Put multiple photo URLs in image_urls separated by a vertical bar |. Leave price_usd blank if not confirmed.</p>
+<label for="bulkPuppiesFile">Choose CSV file</label><input id="bulkPuppiesFile" type="file" accept=".csv,text/csv">
+<button type="button" id="bulkImportButton">Import profiles as drafts</button><p id="bulkImportStatus" class="note" aria-live="polite">No file selected.</p>
+</div></details>
 <button type="button" id="signOutButton">Sign Out</button>
 </section>
 <p id="message" role="status" aria-live="polite"></p>
@@ -81,6 +87,41 @@ el("puppyForm").addEventListener("submit",async e=>{
 });
 async function loadAccessories(){accessoryList.replaceChildren();const{data,error}=await supabase.from("accessories").select("id,name,category,price_usd,description,image_urls,status,created_at").order("created_at",{ascending:false});if(error){const p=document.createElement("p");p.textContent="Accessories database is not configured yet: "+error.message;accessoryList.append(p);return}if(!data.length){accessoryList.textContent="No accessories saved yet.";return}for(const item of data){const card=document.createElement("article");card.className="card";const h=document.createElement("h4");h.textContent=item.name+" · "+item.category;card.append(h);const p=document.createElement("p");p.textContent="Status: "+item.status+(item.price_usd===null?"":" · $"+Number(item.price_usd).toFixed(2));card.append(p);for(const url of(item.image_urls||[])){const img=document.createElement("img");img.src=url;img.alt=item.name+" product photo";img.loading="lazy";card.append(img)}const d=document.createElement("p");d.textContent=item.description||"";card.append(d);accessoryList.append(card)}}
 el("accessoryForm").addEventListener("submit",async e=>{e.preventDefault();const{data:{user}}=await supabase.auth.getUser();if(!user){message.textContent="Please sign in again.";return}const raw=el("productPrice").value;const record={name:el("productName").value.trim(),category:el("productCategory").value,price_usd:raw===""?null:Number(raw),image_urls:el("productPhotos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean),description:el("productDescription").value.trim(),status:el("productStatus").value};message.textContent="Saving accessory...";const{error}=await supabase.from("accessories").insert(record);if(error){message.textContent="Could not save accessory. Configure the accessories table and admin permissions first: "+error.message;return}el("accessoryForm").reset();message.textContent="Accessory saved.";await loadAccessories()});
+
+function parseCsvRows(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];
+  if(ch==='"'&&quoted&&next==='"'){cell+='"';i++}
+  else if(ch==='"'){quoted=!quoted}
+  else if(ch===','&&!quoted){row.push(cell);cell=""}
+  else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&next==="\\n")i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell=""}
+  else cell+=ch;
+ }
+ row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;
+}
+el("bulkImportButton").addEventListener("click",async()=>{
+ const file=el("bulkPuppiesFile").files[0],status=el("bulkImportStatus");
+ if(!file){status.textContent="Choose a CSV file first.";return}
+ const{data:{user}}=await supabase.auth.getUser();if(!user){status.textContent="Please sign in again.";return}
+ status.textContent="Reading CSV...";
+ try{
+  const rows=parseCsvRows(await file.text());if(rows.length<2)throw new Error("The CSV needs a header row and at least one profile.");
+  const headers=rows[0].map(v=>v.trim().toLowerCase().replace(/^\\uFEFF/,""));
+  const required=["coat_color","coat_type","age_text","sex","price_usd","image_urls","description"];
+  const missing=required.filter(h=>!headers.includes(h));if(missing.length)throw new Error("Missing columns: "+missing.join(", "));
+  const records=rows.slice(1).map((values,index)=>{
+   const obj={};headers.forEach((h,i)=>obj[h]=(values[i]||"").trim());
+   if(!obj.coat_color||!obj.coat_type||!obj.age_text||!["male","female"].includes(obj.sex.toLowerCase()))throw new Error("Check required details on CSV row "+(index+2)+". Sex must be Male or Female.");
+   const photos=(obj.image_urls||"").split("|").map(v=>v.trim()).filter(Boolean);
+   const price=obj.price_usd?Number(obj.price_usd):null;if(obj.price_usd&&(!Number.isFinite(price)||price<0))throw new Error("Invalid price on CSV row "+(index+2)+".");
+   return {coat_color:obj.coat_color,coat_type:obj.coat_type,age_text:obj.age_text,sex:obj.sex,price_usd:price,image_url:photos[0]||null,image_urls:photos,description:obj.description||"",status:"draft"};
+  });
+  const{error}=await supabase.from("puppies").insert(records);if(error)throw error;
+  status.textContent=records.length+" profiles imported as drafts. Review them before publishing.";
+  await loadProfiles();
+ }catch(err){status.textContent="Import not completed: "+(err.message||"Please check the CSV format and database permissions.");}
+});
+
 el("refreshAccessories").addEventListener("click",loadAccessories);
 el("refreshButton").addEventListener("click",loadProfiles);
 el("signOutButton").addEventListener("click",async()=>{const{error}=await supabase.auth.signOut();if(error)message.textContent=error.message});
