@@ -46,9 +46,9 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 <label for="bulkPuppiesFile">Choose CSV file</label><input id="bulkPuppiesFile" type="file" accept=".csv,text/csv">
 <button type="button" id="bulkImportButton">Import profiles as drafts</button><p id="bulkImportStatus" class="note" aria-live="polite">No file selected.</p>
 </div></details>
-<details class="panel"><summary>📸 Bulk add 10 puppy drafts — one photo per puppy</summary><div class="panel-body">
-<p class="note">Choose one clear photo for each puppy in the numbered order. Puppies 1–5 are set as Male; puppies 6–10 as Female. Age is set to 12–14 weeks. Prices are left blank. All ten are saved as drafts for your review.</p>
-<div id="bulkPhotoInputs"></div>
+<details class="panel"><summary>📸 Bulk add 10 puppy drafts — select all photos together</summary><div class="panel-body">
+<p class="note">Select exactly ten individual puppy photos in the intended order. Files 1–5 will be assigned Male; files 6–10 Female. Age is set to 12–14 weeks. Prices are left blank. All profiles are saved as drafts for your review.</p>
+<label for="bulkTenPhotos">Choose all 10 puppy photos (in order)</label><input id="bulkTenPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
 <button type="button" id="bulkPhotoSave">Upload photos and save 10 drafts</button>
 <p id="bulkPhotoStatus" class="note" aria-live="polite">No photos selected yet.</p>
 </div></details>
@@ -150,49 +150,32 @@ el("bulkImportButton").addEventListener("click",async()=>{
  }catch(err){status.textContent="Import not completed: "+(err.message||"Please check the CSV format and database permissions.");}
 });
 
-// Bulk create ten draft profiles with one selected photo per puppy.
-const bulkPhotoInputs=el("bulkPhotoInputs");
-for(let n=1;n<=10;n++){
- const wrap=document.createElement("div");
- const label=document.createElement("label");
- label.textContent="Puppy "+n+" — "+(n<=5?"Male":"Female");
- const input=document.createElement("input");
- input.type="file";input.accept="image/jpeg,image/png,image/webp";input.id="bulkPupPhoto"+n;
- wrap.append(label,input);bulkPhotoInputs.append(wrap);
-}
+// Bulk create ten draft profiles from one multi-file selection.
+el("bulkTenPhotos").addEventListener("change",()=>{
+ const n=el("bulkTenPhotos").files.length;
+ el("bulkPhotoStatus").textContent=n+" photo(s) selected. Choose exactly 10, in puppy order.";
+});
 el("bulkPhotoSave").addEventListener("click",async()=>{
  const status=el("bulkPhotoStatus"),btn=el("bulkPhotoSave");
- const chosen=Array.from({length:10},(_,i)=>el("bulkPupPhoto"+(i+1)).files[0]);
- const selected=chosen.filter(Boolean);
- if(selected.length!==10){status.textContent="Please choose one photo for each of the ten puppies before uploading.";return}
+ const files=Array.from(el("bulkTenPhotos").files);
+ if(files.length!==10){status.textContent="Please select exactly 10 individual photos, in the order you want them listed.";return}
  const{data:{user},error:userError}=await supabase.auth.getUser();
  if(userError||!user){status.textContent="Please sign in again.";return}
  btn.disabled=true;
  try{
-  status.textContent="Uploading ten puppy photos...";
   const records=[];
   for(let i=0;i<10;i++){
-   const urls=await uploadPuppyPhotos([chosen[i]],user.id);
-   records.push({
-    coat_color:"Not specified",
-    coat_type:"Not specified",
-    age_text:"12–14 weeks",
-    sex:i<5?"Male":"Female",
-    price_usd:null,
-    description:"Details and individual records pending owner review.",
-    image_url:urls[0],
-    image_urls:urls,
-    status:"draft"
-   });
-   status.textContent="Uploaded "+(i+1)+" of 10 photos...";
+   status.textContent="Uploading photo "+(i+1)+" of 10...";
+   const urls=await uploadPuppyPhotos([files[i]],user.id);
+   records.push({coat_color:"Not specified",coat_type:"Not specified",age_text:"12–14 weeks",sex:i<5?"Male":"Female",price_usd:null,description:"Individual details and price to be completed by the owner.",image_url:urls[0],image_urls:urls,status:"draft"});
   }
   status.textContent="Saving ten draft profiles...";
   const{error}=await supabase.from("puppies").insert(records);
   if(error)throw new Error(error.message);
   status.textContent="Success: all ten profiles and photos were saved as drafts. Review them below.";
-  for(let n=1;n<=10;n++)el("bulkPupPhoto"+n).value="";
+  el("bulkTenPhotos").value="";
   await loadProfiles();
- }catch(err){status.textContent="Upload stopped: "+(err.message||"Unknown error")+". Refresh profiles before retrying to avoid duplicate listings."}
+ }catch(err){status.textContent="Upload stopped: "+(err.message||"Unknown error")+". Refresh profiles before retrying to avoid duplicates."}
  finally{btn.disabled=false}
 });
 el("refreshAccessories").addEventListener("click",loadAccessories);
