@@ -29,13 +29,13 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 <div class="grid">
 <div><label for="coatColor">Coat colour</label><input id="coatColor" maxlength="60" placeholder="e.g. red, cream, black and tan" required></div>
 <div><label for="coatType">Coat type</label><select id="coatType" required><option value="">Select coat type</option><option>Smooth</option><option>Long-haired</option><option>Wire-haired</option></select></div>
-<div><label for="age">Age (verified)</label><input id="age" maxlength="40" placeholder="e.g. 10 weeks" required></div>
+<div><label for="age">Age (verified)</label><input id="age" maxlength="40" value="12–14 weeks" required></div>
 <div><label for="sex">Sex</label><select id="sex" required><option value="">Select</option><option>Female</option><option>Male</option></select></div>
 <div><label for="price">Price (USD, adult-approved)</label><input id="price" type="number" min="0" step="0.01" placeholder="Leave blank until verified"></div>
 <div><label for="status">Profile status</label><select id="status"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select></div>
 </div>
 <label for="photos">Genuine photo URLs (one URL per line)</label><textarea id="photos" maxlength="5000" placeholder="Paste the real puppy photo URLs, one per line"></textarea><p class="note">Use photographs of this exact puppy. Do not use sample or stock photos as a real listing.</p>
-<label for="description">Profile details</label><textarea id="description" maxlength="1800" placeholder="Verified description, care notes and relevant veterinary information"></textarea>
+<label for="description">Profile details</label><textarea id="description" maxlength="1800" placeholder="AKC-registered; vaccinated. Add verified individual details and care notes."></textarea><p class="note">Suggested general listing information: 12–14 weeks; male and female puppies; AKC-registered and vaccinated; advertised price range $900–$1,300. Enter each puppy's actual sex and exact approved price separately. Do not claim registration or vaccination unless its records have been checked.</p>
 <button type="submit">Save profile</button>
 </form>
 <h3>Saved puppy profiles</h3><button type="button" id="refreshButton">Refresh profiles</button><div id="puppyList"></div></div></details>
