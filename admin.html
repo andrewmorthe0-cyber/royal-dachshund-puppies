@@ -34,7 +34,7 @@ label{display:block;font-weight:600;margin-top:5px}.grid{display:grid;grid-templ
 <div><label for="price">Price (USD, adult-approved)</label><input id="price" type="number" min="0" step="0.01" placeholder="Leave blank until verified"></div>
 <div><label for="status">Profile status</label><select id="status"><option value="draft">Draft — not public</option><option value="available">Reviewed — display publicly</option><option value="unavailable">Unavailable</option></select></div>
 </div>
-<label for="photos">Genuine photo URLs (one URL per line)</label><textarea id="photos" maxlength="5000" placeholder="Paste the real puppy photo URLs, one per line"></textarea><p class="note">Use photographs of this exact puppy. Do not use sample or stock photos as a real listing.</p>
+<label for="photoFiles">Upload genuine puppy photos</label><input id="photoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="note">Choose genuine photos of this exact puppy. They upload to the public puppy-images bucket when you save the profile.</p><label for="photos">Additional photo URLs (optional, one URL per line)</label><textarea id="photos" maxlength="5000" placeholder="Optional: paste existing photo URLs, one per line"></textarea><p class="note">Use photographs of this exact puppy. Do not use sample or stock photos as a real listing.</p>
 <label for="description">Profile details</label><textarea id="description" maxlength="1800" placeholder="AKC-registered; vaccinated. Add verified individual details and care notes."></textarea><p class="note">Suggested general listing information: 12–14 weeks; male and female puppies; AKC-registered and vaccinated; advertised price range $900–$1,300. Enter each puppy's actual sex and exact approved price separately. Do not claim registration or vaccination unless its records have been checked.</p>
 <button type="submit">Save profile</button>
 </form>
@@ -77,14 +77,35 @@ el("resetButton").addEventListener("click",async()=>{const email=el("email").val
 supabase.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){setup.hidden=false;login.hidden=true;dashboard.hidden=true;message.textContent="Create your admin password."}if(event==="SIGNED_IN")signedIn();if(event==="SIGNED_OUT")signedOut()});
 el("setupForm").addEventListener("submit",async e=>{e.preventDefault();message.textContent="Saving password...";const{error}=await supabase.auth.updateUser({password:el("newPassword").value});if(error){message.textContent=error.message;return}await supabase.auth.signOut();message.textContent="Password saved. Please sign in."});
 el("loginForm").addEventListener("submit",async e=>{e.preventDefault();message.textContent="Signing in...";const{error}=await supabase.auth.signInWithPassword({email:el("email").value.trim(),password:el("password").value});if(error)message.textContent=error.message});
+async function uploadPuppyPhotos(files,userId){
+ const urls=[];
+ for(const file of files){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Only JPG, PNG and WebP photos are accepted.");
+  if(file.size>8*1024*1024)throw new Error("Each photo must be 8 MB or smaller.");
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+  const path=userId+"/"+crypto.randomUUID()+"."+ext;
+  const{error}=await supabase.storage.from("puppy-images").upload(path,file,{contentType:file.type,upsert:false});
+  if(error)throw new Error("Photo upload failed: "+error.message);
+  const{data}=supabase.storage.from("puppy-images").getPublicUrl(path);
+  urls.push(data.publicUrl);
+ }
+ return urls;
+}
 el("puppyForm").addEventListener("submit",async e=>{
  e.preventDefault();const{data:{user},error:userError}=await supabase.auth.getUser();if(userError||!user){message.textContent="Please sign in again.";return}
- const rawPrice=el("price").value;
- const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:(el("photos").value.trim().split(/\s+/)[0]||null),image_urls:el("photos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean),status:el("status").value};
- message.textContent="Saving profile...";
- const{error}=await supabase.from("puppies").insert(record);
- if(error){message.textContent="Could not save. Check database setup and admin permissions: "+error.message;return}
- el("puppyForm").reset();message.textContent="Profile saved.";await loadProfiles()
+ const rawPrice=el("price").value;const saveButton=el("puppyForm").querySelector('button[type="submit"]');saveButton.disabled=true;
+ try{
+  message.textContent="Uploading puppy photos...";
+  const uploaded=await uploadPuppyPhotos(Array.from(el("photoFiles").files),user.id);
+  const typed=el("photos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const photos=[...uploaded,...typed];
+  const record={coat_color:el("coatColor").value.trim(),coat_type:el("coatType").value,age_text:el("age").value.trim(),sex:el("sex").value,price_usd:rawPrice===""?null:Number(rawPrice),description:el("description").value.trim(),image_url:photos[0]||null,image_urls:photos,status:el("status").value};
+  message.textContent="Saving puppy profile...";
+  const{error}=await supabase.from("puppies").insert(record);
+  if(error)throw new Error("Photos uploaded, but the profile could not be saved: "+error.message);
+  el("puppyForm").reset();message.textContent="Profile and photos saved.";await loadProfiles();
+ }catch(err){message.textContent=err.message||"Could not save the profile."}
+ finally{saveButton.disabled=false}
 });
 async function loadAccessories(){accessoryList.replaceChildren();const{data,error}=await supabase.from("accessories").select("id,name,category,price_usd,description,image_urls,status,created_at").order("created_at",{ascending:false});if(error){const p=document.createElement("p");p.textContent="Accessories database is not configured yet: "+error.message;accessoryList.append(p);return}if(!data.length){accessoryList.textContent="No accessories saved yet.";return}for(const item of data){const card=document.createElement("article");card.className="card";const h=document.createElement("h4");h.textContent=item.name+" · "+item.category;card.append(h);const p=document.createElement("p");p.textContent="Status: "+item.status+(item.price_usd===null?"":" · $"+Number(item.price_usd).toFixed(2));card.append(p);for(const url of(item.image_urls||[])){const img=document.createElement("img");img.src=url;img.alt=item.name+" product photo";img.loading="lazy";card.append(img)}const d=document.createElement("p");d.textContent=item.description||"";card.append(d);const action=document.createElement("button");action.type="button";action.textContent=item.status==="available"?"Move back to draft":"Approve and publish";action.addEventListener("click",async()=>{const next=item.status==="available"?"draft":"available";if(next==="available"&&!confirm("Confirm that an adult responsible for this website has verified the product details, image-use permission, price and stock?"))return;action.disabled=true;const{error}=await supabase.from("accessories").update({status:next}).eq("id",item.id);action.disabled=false;if(error){message.textContent="Could not update status: "+error.message;return}message.textContent="Accessory status updated.";await loadAccessories()});card.append(action);accessoryList.append(card)}}
 el("accessoryForm").addEventListener("submit",async e=>{e.preventDefault();const{data:{user}}=await supabase.auth.getUser();if(!user){message.textContent="Please sign in again.";return}const raw=el("productPrice").value;const record={name:el("productName").value.trim(),category:el("productCategory").value,price_usd:raw===""?null:Number(raw),image_urls:el("productPhotos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean),description:el("productDescription").value.trim(),status:el("productStatus").value};message.textContent="Saving accessory...";const{error}=await supabase.from("accessories").insert(record);if(error){message.textContent="Could not save accessory. Configure the accessories table and admin permissions first: "+error.message;return}el("accessoryForm").reset();message.textContent="Accessory saved.";await loadAccessories()});
